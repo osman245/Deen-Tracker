@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Deen Plan — Daily Iman Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="style.css">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,500&family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="wrap" id="app">
+  <header>
+    <div class="eyebrow">Daily Practice</div>
+    <h1>Deen Plan</h1>
+    <div class="arabic-sub">حِفْظُ الإيمَان</div>
+    <div class="date-row">
+      <span id="todayLabel">—</span>
+      <span class="sep">·</span>
+      <span id="hijriNote">Keeping iman at its base, every single day</span>
+    </div>
+  </header>
+
+  <!-- Five Prayers: Misbaha strand -->
+  <div class="misbaha-card">
+    <div class="card-title">Five Daily Prayers <span class="arabic-sub" style="font-size:16px;">الصلوات الخمس</span></div>
+    <div class="card-sub">Tap a bead as you complete each prayer. The strand fills like a misbaha as your day moves forward.</div>
+    <div class="strand" id="strand">
+      <div class="thread"></div>
+      <!-- beads injected by JS -->
+    </div>
+    <div class="strand-progress" id="strandProgress">0 of 5 prayers completed today</div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat"><div class="num" id="statStreak">0</div><div class="lbl">Day Streak</div></div>
+    <div class="stat"><div class="num" id="statJuzTotal">0</div><div class="lbl">Juz Completed</div></div>
+    <div class="stat"><div class="num" id="statAyatTotal">0</div><div class="lbl">Ayat Memorized</div></div>
+  </div>
+
+  <div class="grid">
+    <!-- Juz with Tafseer -->
+    <div class="task-card" id="card-juz">
+      <div class="check" id="check-juz"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+      <div class="task-body">
+        <div class="task-top">
+          <div class="task-title">Read 1 Juz with Tafseer</div>
+          <div class="task-arabic">جُزْء + تَفْسِير</div>
+        </div>
+        <div class="task-desc">One juz of Qur'an recitation alongside its tafseer translation — understanding the meaning, not only the recitation.</div>
+        <div class="task-meta">
+          <div class="juz-row">
+            <label style="font-size:12px;color:var(--parchment-dim);">Today's Juz:</label>
+            <select class="juz-select" id="juzSelect"></select>
+          </div>
+          <div class="juz-track" id="juzTrack"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Memorize 1 Ayat -->
+    <div class="task-card" id="card-mem">
+      <div class="check" id="check-mem"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+      <div class="task-body">
+        <div class="task-top">
+          <div class="task-title">Memorize 1 Ayat</div>
+          <div class="task-arabic">حِفْظ آيَة</div>
+        </div>
+        <div class="task-desc">A single verse, reviewed until it's secure. Small and steady builds a lasting hifz.</div>
+        <div class="task-meta">
+          <input class="mem-input" id="memInput" type="text" placeholder="Which ayah are you memorizing today? e.g. Surah Al-Baqarah 2:255">
+        </div>
+      </div>
+    </div>
+
+    <!-- Tafseer Study -->
+    <div class="task-card" id="card-tafseer">
+      <div class="check" id="check-tafseer"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+      <div class="task-body">
+        <div class="task-top">
+          <div class="task-title">Tafseer Study</div>
+          <div class="task-arabic">دِرَاسَة التَّفْسِير</div>
+        </div>
+        <div class="task-desc">Deeper study time on commentary and context — beyond the day's juz, going into a topic, surah, or scholar's explanation.</div>
+        <div class="task-meta">
+          <textarea class="mem-input" id="tafseerNote" placeholder="What did you study today? (a surah, a topic, a scholar's tafseer, a reflection...)"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="history-card">
+    <div class="card-title" style="font-size:18px;">Last 14 Days</div>
+    <div class="card-sub" style="margin-bottom:0;">Each bar reflects how complete that day was across all five practices.</div>
+    <div class="history-strip" id="historyStrip"></div>
+  </div>
+
+  <div class="footer-note">
+    <span class="arabic-line">وَذَكِّرْ فَإِنَّ الذِّكْرَىٰ تَنفَعُ الْمُؤْمِنِينَ</span>
+    "And remind, for indeed reminders benefit the believers." — Surah Al-A'la, 87:9
+  </div>
+
+  <div class="reset-link" id="resetLink">Reset today's progress</div>
+</div>
+
+<script>
+(function(){
+  const PRAYERS = [
+    {key:'fajr', name:'Fajr', time:'Dawn'},
+    {key:'dhuhr', name:'Dhuhr', time:'Midday'},
+    {key:'asr', name:'Asr', time:'Afternoon'},
+    {key:'maghrib', name:'Maghrib', time:'Sunset'},
+    {key:'isha', name:'Isha', time:'Night'},
+  ];
+
+  function todayKey(){
+    const d = new Date();
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  }
+  //This is where you get the date label.. whatever date it is today.
+  function dateLabel(dateStr){
+    const d = new Date(dateStr+'T00:00:00');
+    
+    return d.toLocaleDateString(undefined,{weekday:'long', month:'long', day:'numeric', year:'numeric'});
+  }
+  function pastDates(n){
+    const arr=[];
+    for(let i=n-1;i>=0;i--){
+      const d = new Date();
+      d.setDate(d.getDate()-i);
+      arr.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));
+    }
+    return arr;
+  }
+
+  const TODAY = todayKey();
+  let state = {
+    prayers:{fajr:false,dhuhr:false,asr:false,maghrib:false,isha:false},
+    juzDone:false,
+    juzNumber:1,
+    juzCompletedSet:[], // array of juz numbers ever completed (lifetime, persisted separately)
+    memDone:false,
+    memText:'',
+    tafseerDone:false,
+    tafseerNote:''
+  };
+  let juzLifetime = []; // lifetime completed juz numbers (1-30), shared across days conceptually but we store as a set
+  let ayatLifetimeCount = 0;
+  let allDayScores = {}; // dateStr -> score 0..1 (cached)
+
+  async function loadDay(dateStr){
+    try{
+      const res = await window.storage.get('day:'+dateStr);
+      if(res && res.value) return JSON.parse(res.value);
+    }catch(e){}
+    return null;
+  }
+  async function saveDay(dateStr, dayState){
+    try{
+      await window.storage.set('day:'+dateStr, JSON.stringify(dayState));
+    }catch(e){ console.error('save failed', e); }
+  }
+  async function loadMeta(){
+    try{
+      const res = await window.storage.get('meta:lifetime');
+      if(res && res.value) return JSON.parse(res.value);
+    }catch(e){}
+    return {juzCompleted:[], ayatCount:0};
+  }
+  async function saveMeta(meta){
+    try{ await window.storage.set('meta:lifetime', JSON.stringify(meta)); }catch(e){}
+  }
+
+  function buildStrand(){
+    const strand = document.getElementById('strand');
+    strand.querySelectorAll('.bead-col').forEach(n=>n.remove());
+    PRAYERS.forEach(p=>{
+      const col = document.createElement('div');
+      col.className = 'bead-col' + (state.prayers[p.key] ? ' done' : '');
+      col.dataset.key = p.key;
+      col.innerHTML = `
+        <div class="bead"><svg viewBox="0 0 24 24" fill="none" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></div>
+        <div class="bead-name">${p.name}</div>
+        <div class="bead-time">${p.time}</div>
+      `;
+      col.addEventListener('click', ()=>{
+        state.prayers[p.key] = !state.prayers[p.key];
+        col.classList.toggle('done');
+        updateStrandProgress();
+        persist();
+      });
+      strand.appendChild(col);
+    });
+    updateStrandProgress();
+  }
+
+  function updateStrandProgress(){
+    const n = Object.values(state.prayers).filter(Boolean).length;
+    document.getElementById('strandProgress').innerHTML = `<b>${n}</b> of 5 prayers completed today`;
+  }
+
+  function buildJuzSelect(){
+    const sel = document.getElementById('juzSelect');
+    sel.innerHTML='';
+    for(let i=1;i<=30;i++){
+      const opt = document.createElement('option');
+      opt.value = i; opt.textContent = 'Juz '+i;
+      sel.appendChild(opt);
+    }
+    sel.value = state.juzNumber;
+    sel.addEventListener('change', ()=>{
+      state.juzNumber = parseInt(sel.value,10);
+      persist();
+    });
+  }
+
+  function buildJuzTrack(){
+    const track = document.getElementById('juzTrack');
+    track.innerHTML='';
+    for(let i=1;i<=30;i++){
+      const dot = document.createElement('div');
+      dot.className = 'juz-dot' + (juzLifetime.includes(i) ? ' read' : '');
+      dot.textContent = i;
+      dot.title = 'Juz '+i+(juzLifetime.includes(i)?' — completed':'');
+      dot.addEventListener('click', async ()=>{
+        const idx = juzLifetime.indexOf(i);
+        if(idx>=0){ juzLifetime.splice(idx,1); }
+        else { juzLifetime.push(i); }
+        dot.classList.toggle('read');
+        await saveMeta({juzCompleted:juzLifetime, ayatCount:ayatLifetimeCount});
+        renderStats();
+      });
+      track.appendChild(dot);
+    }
+  }
+
+  function setCheck(key, val){
+    const el = document.getElementById('check-'+key);
+    const card = document.getElementById('card-'+key);
+    el.classList.toggle('checked', val);
+    card.classList.toggle('complete', val);
+  }
+
+  function renderTaskStates(){
+    setCheck('juz', state.juzDone);
+    setCheck('mem', state.memDone);
+    setCheck('tafseer', state.tafseerDone);
+    document.getElementById('memInput').value = state.memText || '';
+    document.getElementById('tafseerNote').value = state.tafseerNote || '';
+    document.getElementById('juzSelect').value = state.juzNumber;
+  }
+
+  function dayScore(s){
+    const prayerCount = Object.values(s.prayers||{}).filter(Boolean).length;
+    let score = prayerCount/5 * 0.5; // prayers weighted 50%
+    if(s.juzDone) score += 0.2;
+    if(s.memDone) score += 0.15;
+    if(s.tafseerDone) score += 0.15;
+    return Math.min(score,1);
+  }
+
+  async function renderHistory(){
+    const dates = pastDates(14);
+    const strip = document.getElementById('historyStrip');
+    strip.innerHTML='';
+    for(const d of dates){
+      let s = d===TODAY ? state : allDayScores[d];
+      if(s===undefined){
+        const loaded = await loadDay(d);
+        s = loaded || {prayers:{},juzDone:false,memDone:false,tafseerDone:false};
+        allDayScores[d] = s;
+      }
+      const score = dayScore(s);
+      const dayEl = document.createElement('div');
+      dayEl.className='hist-day';
+      const dObj = new Date(d+'T00:00:00');
+      const lbl = dObj.toLocaleDateString(undefined,{weekday:'short'}).slice(0,2);
+      dayEl.innerHTML = `
+        <div class="hist-bar"><div class="hist-fill" style="height:${Math.round(score*100)}%"></div></div>
+        <div class="hist-lbl">${lbl}</div>
+      `;
+      strip.appendChild(dayEl);
+    }
+  }
+
+  async function computeStreak(){
+    // walk backward from today, count consecutive days where score >= 0.6 (a "kept" day)
+    let streak = 0;
+    let cursor = new Date();
+    while(true){
+      const dStr = cursor.getFullYear()+'-'+String(cursor.getMonth()+1).padStart(2,'0')+'-'+String(cursor.getDate()).padStart(2,'0');
+      let s = dStr===TODAY ? state : await loadDay(dStr);
+      if(!s){ break; }
+      const score = dayScore(s);
+      if(score >= 0.6){ streak++; }
+      else { break; }
+      cursor.setDate(cursor.getDate()-1);
+      if(streak > 365) break;
+    }
+    return streak;
+  }
+
+  async function renderStats(){
+    document.getElementById('statJuzTotal').textContent = juzLifetime.length;
+    document.getElementById('statAyatTotal').textContent = ayatLifetimeCount;
+    const streak = await computeStreak();
+    document.getElementById('statStreak').textContent = streak;
+  }
+
+  function attachToggleHandlers(){
+    document.getElementById('check-juz').addEventListener('click', async ()=>{
+      state.juzDone = !state.juzDone;
+      setCheck('juz', state.juzDone);
+      if(state.juzDone){
+        if(!juzLifetime.includes(state.juzNumber)) juzLifetime.push(state.juzNumber);
+      }
+      buildJuzTrack();
+      await saveMeta({juzCompleted:juzLifetime, ayatCount:ayatLifetimeCount});
+      persist();
+      renderStats();
+    });
+    document.getElementById('check-mem').addEventListener('click', async ()=>{
+      const wasIncomplete = !state.memDone;
+      state.memDone = !state.memDone;
+      setCheck('mem', state.memDone);
+      if(state.memDone && wasIncomplete){
+        ayatLifetimeCount += 1;
+        await saveMeta({juzCompleted:juzLifetime, ayatCount:ayatLifetimeCount});
+      } else if(!state.memDone && !wasIncomplete){
+        ayatLifetimeCount = Math.max(0, ayatLifetimeCount-1);
+        await saveMeta({juzCompleted:juzLifetime, ayatCount:ayatLifetimeCount});
+      }
+      persist();
+      renderStats();
+    });
+    document.getElementById('check-tafseer').addEventListener('click', ()=>{
+      state.tafseerDone = !state.tafseerDone;
+      setCheck('tafseer', state.tafseerDone);
+      persist();
+    });
+    document.getElementById('memInput').addEventListener('input', (e)=>{
+      state.memText = e.target.value;
+      persist();
+    });
+    document.getElementById('tafseerNote').addEventListener('input', (e)=>{
+      state.tafseerNote = e.target.value;
+      persist();
+    });
+    document.getElementById('resetLink').addEventListener('click', async ()=>{
+      if(!confirm("Reset all of today's progress? This won't affect previous days.")) return;
+      state = {
+        prayers:{fajr:false,dhuhr:false,asr:false,maghrib:false,isha:false},
+        juzDone:false, juzNumber:1, memDone:false, memText:'', tafseerDone:false, tafseerNote:''
+      };
+      buildStrand();
+      renderTaskStates();
+      await persist();
+      await renderHistory();
+      renderStats();
+    });
+  }
+
+  let saveTimer=null;
+  function persist(){
+    if(saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(async ()=>{
+      await saveDay(TODAY, state);
+      allDayScores[TODAY] = state;
+      renderHistory();
+    }, 300);
+  }
+
+  async function init(){
+    document.getElementById('todayLabel').textContent = dateLabel(TODAY);
+
+    const existing = await loadDay(TODAY);
+    if(existing){
+      state = Object.assign(state, existing);
+      state.prayers = Object.assign({fajr:false,dhuhr:false,asr:false,maghrib:false,isha:false}, existing.prayers||{});
+    }
+    const meta = await loadMeta();
+    juzLifetime = meta.juzCompleted || [];
+    ayatLifetimeCount = meta.ayatCount || 0;
+
+    buildStrand();
+    buildJuzSelect();
+    buildJuzTrack();
+    renderTaskStates();
+    attachToggleHandlers();
+    await renderHistory();
+    await renderStats();
+  }
+
+  init();
+})();
+</script>
+</body>
+</html>
